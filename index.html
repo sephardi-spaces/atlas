@@ -139,6 +139,17 @@ h2 { font: 700 15px/1.3 var(--font-display); }
 .stats div { display: grid; }
 .stats b { font: 800 22px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
 .stats span { font-size: 12px; color: var(--muted); }
+.returns { border: 1px solid var(--line); border-radius: 8px; background: var(--accent-wash); padding: 10px 12px; display: grid; gap: 6px; }
+.returns h2 { font-size: 13px; }
+.returns table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.returns th, .returns td { text-align: left; padding: 4px 6px 4px 0; vertical-align: top; }
+.returns thead th { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.returns tbody th { font-weight: 400; color: var(--ink-2); }
+.returns tbody tr + tr > * { border-top: 1px solid var(--line); }
+.returns td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.returns td b { font: 800 16px/1.1 var(--font-display); }
+.returns td span, .returns p { color: var(--muted); font-size: 12px; margin: 0; }
+@media (max-width: 520px) { .returns td span { display: block; } }
 section.block { display: grid; gap: 10px; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; }
 .row { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: baseline; width: 100%; text-align: left;
@@ -290,6 +301,9 @@ const LANGS = {
     eyebrow: "Sephardi Spaces · University of Miami", title: "Where Sephardi lives crossed",
     lead: "Every migration route in the Sephardi Spaces archive on one map. Drag the timeline to choose years, or press Play to watch the routes unfold. Select a city to see who passed through it.",
     statLives: "lives", statStops: "route stops", statPlaces: "places", statSpaces: "World Map spaces",
+    retTitle: "Going back", retMeasure: "Measure", retCity: "City", retCountry: "Country",
+    retAny: "Went back to where they started at some point", retEnd: "Their last stop is where they started",
+    retNote: (n, m) => `Counts only people who left their first place (${n} for cities, ${m} for countries). A return can be a visit.`,
     stories: "Guided stories", steps: (n) => `${n} steps`, busiest: "Busiest places", noRoutes: "No routes in these years.",
     communities: "Communities", chipsHelp: "Select a group to hide or show it. The classification comes from each character's profile.",
     builtNote: (date, undated) => `Built on ${date} from the team's route sheets and the Sephardi World Map. Years printed plainly come from the story text; years marked “c.” are estimated from the order of the route and the person's birth and death. ${undated} stops have no year and appear only when all years are shown.`,
@@ -331,6 +345,9 @@ const LANGS = {
     eyebrow: "Sephardi Spaces · Universidad de Miami", title: "Donde se cruzaron las vidas sefardíes",
     lead: "Todas las rutas migratorias del archivo de Sephardi Spaces en un solo mapa. Arrastre la línea de tiempo para elegir los años, o pulse Reproducir para ver cómo se despliegan las rutas. Seleccione una ciudad para ver quiénes pasaron por ella.",
     statLives: "vidas", statStops: "etapas", statPlaces: "lugares", statSpaces: "espacios del Mapa Mundial",
+    retTitle: "El regreso", retMeasure: "Medida", retCity: "Ciudad", retCountry: "País",
+    retAny: "Regresaron en algún momento al lugar de donde partieron", retEnd: "Su última etapa es el lugar de donde partieron",
+    retNote: (n, m) => `Solo cuenta a quienes dejaron su primer lugar (${n} por ciudad, ${m} por país). Un regreso puede ser una visita.`,
     stories: "Relatos guiados", steps: (n) => `${n} pasos`, busiest: "Lugares con más personas", noRoutes: "No hay rutas en estos años.",
     communities: "Comunidades", chipsHelp: "Seleccione un grupo para ocultarlo o mostrarlo. La clasificación proviene del perfil de cada personaje.",
     builtNote: (date, undated) => `Creado el ${date} a partir de las hojas de rutas del equipo y del Mapa Mundial Sefardí. Los años sin marca provienen del texto del relato; los años marcados con «c.» se estiman según el orden de la ruta y las fechas de nacimiento y muerte. ${undated} etapas no tienen año y solo aparecen cuando se muestran todos los años.`,
@@ -372,6 +389,9 @@ const LANGS = {
     eyebrow: "Sephardi Spaces · Universidad de Miami", title: "Ande se krusaron las vidas sefaradis",
     lead: "Todos los kaminos de migrasion del arshivo de Sephardi Spaces en un solo mapa. Mueve la liniya del tiempo para eskojer los anyos, o apreta Ampesar para ver komo se avren los kaminos. Eskoje una sivdad para ver ken paso por ayi.",
     statLives: "vidas", statStops: "etapas", statPlaces: "lugares", statSpaces: "espasios del Mapa del Mundo",
+    retTitle: "La tornada", retMeasure: "Mezura", retCity: "Sivdad", retCountry: "Paiz",
+    retAny: "Tornaron en algun momento al lugar de ande salieron", retEnd: "Su ultima etapa es el lugar de ande salieron",
+    retNote: (n, m) => `Solo kuenta a los ke desharon su primer lugar (${n} por sivdad, ${m} por paiz). Una tornada puede ser una vijita.`,
     stories: "Estorias gidadas", steps: (n) => `${n} pasos`, busiest: "Lugares kon mas personas", noRoutes: "No ay kaminos en estos anyos.",
     communities: "Komunidades", chipsHelp: "Eskoje un grupo para eskonderlo o amostrarlo. La klasifikasion viene del profil de kada personaje.",
     builtNote: (date, undated) => `Echo el ${date} kon las ojas de kaminos del ekipo i el Mapa del Mundo Sefaradi. Los anyos sin marka vienen del teksto de la estoria; los anyos kon «c.» son estimados segun el orden del kamino i las datas de nasimiento i muerte. ${undated} etapas no tienen anyo i aparesen solo kuando se amostran todos los anyos.`,
@@ -733,6 +753,33 @@ function peopleRows(list, placeId) {
   }).join("");
 }
 
+// Share of people who went back to where they started (all people, not the
+// current filter): first place appears again later, after somewhere else.
+let RETURNS;
+function returnStats() {
+  if (RETURNS) return RETURNS;
+  const calc = (key) => {
+    let n = 0, any = 0, end = 0;
+    for (const p of D.people) {
+      const r = [];
+      for (const s of p.s) { if (s.p == null) continue; const k = key(s.p); if (r[r.length - 1] !== k) r.push(k); }
+      if (new Set(r).size < 2) continue;
+      n++; if (r.indexOf(r[0], 1) > 0) any++; if (r[r.length - 1] === r[0]) end++;
+    }
+    return { n, any, end };
+  };
+  return (RETURNS = { city: calc((id) => id), country: calc((id) => D.places[id].c) });
+}
+function returnsBox() {
+  const R = returnStats();
+  const cell = (a, n) => `<td><b>${(a / n * 100).toLocaleString(T.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</b> <span>(${a}/${n})</span></td>`;
+  return `<section class="returns"><h2>${T.retTitle}</h2><table>
+    <thead><tr><th>${T.retMeasure}</th><th>${T.retCity}</th><th>${T.retCountry}</th></tr></thead>
+    <tbody><tr><th>${T.retAny}</th>${cell(R.city.any, R.city.n)}${cell(R.country.any, R.country.n)}</tr>
+    <tr><th>${T.retEnd}</th>${cell(R.city.end, R.city.n)}${cell(R.country.end, R.country.n)}</tr></tbody></table>
+    <p>${T.retNote(R.city.n, R.country.n)}</p></section>`;
+}
+
 const VIEWS = {
   overview() {
     const counts = S.counts || new Map();
@@ -744,6 +791,7 @@ const VIEWS = {
       <h1>${T.title}</h1>
       <p class="lead">${T.lead}</p>
       <div class="stats"><div><b>${st.people}</b><span>${T.statLives}</span></div><div><b>${st.stops.toLocaleString(T.locale)}</b><span>${T.statStops}</span></div><div><b>${st.places}</b><span>${T.statPlaces}</span></div><div><b>${st.spaces}</b><span>${T.statSpaces}</span></div></div>
+      ${returnsBox()}
       <section class="block"><h2>${T.stories}</h2><div class="stories">
         ${STORIES.map((s) => `<button class="story-card" type="button" data-act="story" data-id="${s.id}"><em>${T.steps(s.steps.length)}</em><b>${esc(storyText(s, "title"))}</b><span>${esc(storyText(s, "intro"))}</span></button>`).join("")}
       </div></section>
