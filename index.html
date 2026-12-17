@@ -791,10 +791,10 @@ const VIEWS = {
       <h1>${T.title}</h1>
       <p class="lead">${T.lead}</p>
       <div class="stats"><div><b>${st.people}</b><span>${T.statLives}</span></div><div><b>${st.stops.toLocaleString(T.locale)}</b><span>${T.statStops}</span></div><div><b>${st.places}</b><span>${T.statPlaces}</span></div><div><b>${st.spaces}</b><span>${T.statSpaces}</span></div></div>
-      ${returnsBox()}
       <section class="block"><h2>${T.stories}</h2><div class="stories">
         ${STORIES.map((s) => `<button class="story-card" type="button" data-act="story" data-id="${s.id}"><em>${T.steps(s.steps.length)}</em><b>${esc(storyText(s, "title"))}</b><span>${esc(storyText(s, "intro"))}</span></button>`).join("")}
       </div></section>
+      ${returnsBox()}
       <section class="block"><h2>${T.busiest} ${fullRange() ? "" : `<span class="meta">· ${S.y0}–${S.y1}</span>`}</h2>
         <ul class="list">${top.map(([id, set]) => `<li><button class="row count" type="button" data-act="place" data-id="${id}"><span class="nm">${esc(D.places[id].n)}<span class="sub">${esc(D.places[id].c)}</span><div class="bar" style="width:${(set.size / max) * 100}%"></div></span><span class="yr">${set.size}</span></button></li>`).join("") || `<li class="empty">${T.noRoutes}</li>`}</ul>
       </section>
